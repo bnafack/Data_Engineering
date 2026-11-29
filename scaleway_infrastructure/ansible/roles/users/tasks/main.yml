@@ -1,0 +1,106 @@
+---
+- name: Check the user list
+  ansible.builtin.assert:
+    that:
+      - item.name is defined
+      - item.name is match('^[a-z_][a-z0-9_-]{0,31}$')
+      - (item.state | default('present')) in ['present', 'absent']
+      - (item.state | default('present')) == 'absent' or (item.ssh_keys | default([]) | length > 0)
+      - item.name not in users_protected or (item.state | default('present')) == 'present'
+    fail_msg: >-
+      Invalid admin_users entry {{ item.name | default('(no name)') }}: the name must be lowercase,
+      ssh_keys is required for present users, and protected users ({{ users_protected | join(', ') }})
+      cannot be removed.
+    quiet: true
+  loop: "{{ admin_users }}"
+  loop_control:
+    label: "{{ item.name | default('?') }}"
+  tags: [users]
+
+- name: Make sure the groups exist
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ admin_users | map(attribute='groups', default=[]) | flatten | unique | list }}"
+  tags: [users]
+
+- name: Create or update the users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    shell: "{{ item.shell | default('/bin/bash') }}"
+    groups: "{{ item.groups | default([]) }}"
+    append: true
+    create_home: true
+    state: present
+  loop: "{{ admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: (item.state | default('present')) == 'present'
+  tags: [users]
+
+- name: Install the SSH public keys
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ item.ssh_keys | join('\n') }}"
+    state: present
+  loop: "{{ admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: (item.state | default('present')) == 'present'
+  tags: [users]
+
+- name: Sudo rule, full access without password
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/90-{{ item.name }}"
+    content: "{{ item.name }} ALL=(ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  loop: "{{ admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - (item.state | default('present')) == 'present'
+    - item.sudo_nopasswd | default(false) | bool
+  tags: [users]
+
+- name: Sudo rule, listed commands only
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/90-{{ item.name }}"
+    content: "{{ item.name }} ALL=(ALL) NOPASSWD: {{ item.sudo_commands | join(', ') }}\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  loop: "{{ admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - (item.state | default('present')) == 'present'
+    - not (item.sudo_nopasswd | default(false) | bool)
+    - item.sudo_commands | default([]) | length > 0
+  tags: [users]
+
+- name: Remove the sudo rule of users without sudo, or removed users
+  ansible.builtin.file:
+    path: "/etc/sudoers.d/90-{{ item.name }}"
+    state: absent
+  loop: "{{ admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: >-
+    (item.state | default('present')) == 'absent'
+    or (not (item.sudo_nopasswd | default(false) | bool) and (item.sudo_commands | default([]) | length == 0))
+  tags: [users]
+
+- name: Remove users marked absent
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    state: absent
+    remove: true
+  loop: "{{ admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: (item.state | default('present')) == 'absent'
+  tags: [users]

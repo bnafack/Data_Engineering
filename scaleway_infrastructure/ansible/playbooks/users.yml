@@ -1,0 +1,12 @@
+---
+- name: Import the environment guard
+  ansible.builtin.import_playbook: guard.yml
+- name: Operating system users (SSH keys, groups, sudo)
+  hosts: servers
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  max_fail_percentage: 0
+  roles:
+    - role: users
+      tags: [users]

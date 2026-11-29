@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  author: infrastructure
+  description: Operating system users with SSH keys, groups and sudo rules.
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+  galaxy_tags: []
+dependencies: []
