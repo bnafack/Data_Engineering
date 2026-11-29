@@ -142,6 +142,7 @@ KUBECONFIG=fetched/dev/dev-app.kubeconfig kubectl get nodes    # with k3s_fetch_
 |---|---|
 | Apply everything again | `./run.sh dev site` (safe to repeat) |
 | Upgrade k3s | edit `k3s_version`, then `./run.sh dev k3s` (short downtime) |
+| Add, change or remove an OS user | edit `admin_users`, then `./run.sh dev users` |
 | New admin IP | edit `admin_cidrs`, then `./run.sh dev base --tags firewall` |
 | Server recreated by Terraform | `./gen-inventory.sh dev --mode public --force`, then restart from step 2 |
 | Edit the secret | `ansible-vault edit inventories/dev/group_vars/all/vault.yml --vault-password-file .vault_pass.dev` |

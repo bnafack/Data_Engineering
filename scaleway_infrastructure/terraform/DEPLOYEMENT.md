@@ -51,10 +51,6 @@ export SCW_SECRET_KEY=...
 export SCW_DEFAULT_ORGANIZATION_ID=...
 unset SCW_DEFAULT_PROJECT_ID     # the project comes from project_id in envs/<env>.tfvars
 
-
-# Only for the remote S3 state backend (step 3, option A):
-export AWS_ACCESS_KEY_ID="$SCW_ACCESS_KEY"
-export AWS_SECRET_ACCESS_KEY="$SCW_SECRET_KEY"
 ```
 
 If `SCW_DEFAULT_PROJECT_ID` stays exported, it overrides `project_id` and a dev run could land in another project. `tf.sh` unsets it and prints `>> note: ignoring exported SCW_DEFAULT_PROJECT_ID`.
@@ -187,8 +183,59 @@ cd ../ansible
 ./run.sh dev network                           # VLAN interface (vlan<id> on eth0)
 ./gen-inventory.sh dev --mode bastion --force  # from now on, through the bastion
 ./run.sh dev base                              # firewall: SSH via bastion only, 80/443 from the Private Network
+./run.sh dev users                             # optional: OS users from admin_users (keys, groups, sudo)
 ./run.sh dev site                              # Docker, k3s, cartography
+Then connect to the server through the bastion: `ssh -J bastion@<gateway_public_ip>:61000 ubuntu@<app_server_private_ip>`.
+
+### Create users with SSH keys and permissions
+
+`./run.sh dev site` creates the users listed in `admin_users`; to apply only the users, run `./run.sh dev users`. Define them in `../ansible/inventories/dev/group_vars/all/main.yml` (examples in `main.yml.example`):
+
+```yaml
+admin_users:
+  - name: alice
+    ssh_keys: ["ssh-ed25519 AAAA... alice-laptop"]
+    groups: [docker]                 # docker group = root-equivalent
+    sudo_nopasswd: true              # full sudo without password
+  - name: bob
+    ssh_keys: ["ssh-ed25519 AAAA... bob-laptop"]
+    sudo_commands: ["/usr/bin/systemctl restart myapp"]   # limited sudo
+  - name: carol
+    state: absent                    # removes the user, its home and its sudo rule
 ```
+
+```bash
+cd ../ansible
+./run.sh dev users --check --diff    # preview
+./run.sh dev users
+```
+
+- SSH keys are required for new users: the `base` role disables password login.
+- A person who must pass through the bastion also needs their key in `ssh_public_keys` (step 4), then a Terraform apply.
+- `ubuntu` (the Ansible user) and `root` cannot be removed by this role.
+- Sudo rules are checked with `visudo` before they are written, so a typo cannot break sudo.
+- Docker access: list the user in `groups: [docker]` (the group is created if missing). The user must log in again to get it.
+
+### If SSH says "REMOTE HOST IDENTIFICATION HAS CHANGED"
+
+This happens when a server is destroyed and recreated (for example after `create_*_server` goes `false` then `true`). The new server gets a new host key but often the same private IP, so your `~/.ssh/known_hosts` still holds the old key.
+
+1. Check that the key really belongs to your server. Print its fingerprint from the public side and compare it with the `SHA256:...` shown in the warning:
+
+   ```bash
+   ssh dev-app-public 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'
+   ```
+
+2. If the fingerprints match, or you know you rebuilt the server, remove the old entry and reconnect. Type `yes` to accept the new key:
+
+   ```bash
+   ssh-keygen -f ~/.ssh/known_hosts -R <app_server_private_ip>    # e.g. 172.16.64.5
+   ssh -N dev-app
+   ```
+
+3. If the fingerprints differ and you did not rebuild the server, stop. Check what answers on that IP before removing anything.
+
+Do not use `StrictHostKeyChecking no` to silence the warning. For throwaway dev servers you can add `StrictHostKeyChecking accept-new` and `UserKnownHostsFile ~/.ssh/known_hosts.dev` to the `dev-app` block in `~/.ssh/config`.
 
 Then connect to the server through the bastion: `ssh -J bastion@<gateway_public_ip>:61000 ubuntu@<app_server_private_ip>`.
 
@@ -251,6 +298,7 @@ Use a different project, state bucket, `bucket_suffix`, `bastion_allowed_cidrs` 
 | `ssh dev-db` times out | Your public IP isn't in `bastion_allowed_cidrs`. |
 | `Permission denied (publickey)` at the bastion | Your key isn't in `ssh_public_keys`; add it and apply again. |
 | SSH to the server's private IP times out | The VLAN isn't configured yet: run the Ansible `network` role (step 8). |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` / `Host key verification failed` | The server was recreated and has a new host key. Verify the fingerprint, then `ssh-keygen -f ~/.ssh/known_hosts -R <ip>` (see step 8). |
 | Load balancer certificate in error | The domain doesn't resolve to `lb_public_ip` yet. Fix the DNS record and apply again. |
 
 ## Tearing down dev

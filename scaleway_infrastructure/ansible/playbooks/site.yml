@@ -1,8 +1,10 @@
 ---
-# Everything, in order. Tags: base, ssh, firewall, packages, network, docker, k3s, kubeconfig, argocd, cartography.
+# Everything, in order. Tags: base, users, ssh, firewall, packages, network, docker, k3s, kubeconfig, argocd, cartography.
 - name: Base
   ansible.builtin.import_playbook: base.yml
 
+- name: Users
+  ansible.builtin.import_playbook: users.yml
 - name: Network
   ansible.builtin.import_playbook: network.yml
 

@@ -34,6 +34,21 @@ network_parent_interface: ""
 # firewall_reset: false               # true = delete all existing rules first (also those added by k3s)
 
 docker_enabled: true
+# Users allowed to run docker without sudo (the docker group is root-equivalent). Log out and back in after the first run.
+docker_users: ["ubuntu"]
+
+# Operating system users (./run.sh <env> users). Keys only: passwords are disabled by the base role.
+# Add the key to Terraform ssh_public_keys too if the person must pass through the bastion.
+# admin_users:
+#   - name: alice
+#     ssh_keys: ["ssh-ed25519 AAAA... alice-laptop"]
+#     groups: [docker]                  # docker group = root-equivalent
+#     sudo_nopasswd: true               # full sudo without password
+#   - name: bob
+#     ssh_keys: ["ssh-ed25519 AAAA... bob-laptop"]
+#     sudo_commands: ["/usr/bin/systemctl restart myapp"]   # limited sudo
+#   - name: carol
+#     state: absent                     # removes the user, its home and its sudo rule
 
 # k3s (app server only). Exact version, never "latest". Upgrade by changing it.
 k3s_version: "v1.37.2+k3s1"

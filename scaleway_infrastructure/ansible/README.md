@@ -43,8 +43,8 @@ ansible-galaxy collection install -r requirements.yml -p .ansible/collections
 
 ```
 ansible.cfg  requirements.yml  requirements.txt  run.sh  gen-inventory.sh
-playbooks/    site, base, network, docker, k3s, argocd, cartography (+ guard.yml)
-roles/        base, network, docker, k3s, argocd, cartography
+playbooks/    site, base, users, network, docker, k3s, argocd, cartography (+ guard.yml)
+roles/        base, users, network, docker, k3s, argocd, cartography
 inventories/<env>/hosts.yml.example                      -> hosts.yml            (git-ignored, generated)
 inventories/<env>/group_vars/all/main.yml.example        -> main.yml             (git-ignored, your values)
 inventories/<env>/group_vars/all/terraform.yml.example   -> terraform.yml        (git-ignored, generated)
@@ -77,7 +77,7 @@ The manual equivalent of ProxyJump: `ssh -J bastion@<gateway_ip>:61000 ubuntu@<p
 
 ## Tags and single runs
 
-Tags: `base`, `packages`, `ssh`, `firewall`, `network`, `docker`, `k3s`, `kubeconfig`, `argocd`, `cartography`.
+Tags: `base`, `users`, `packages`, `ssh`, `firewall`, `network`, `docker`, `k3s`, `kubeconfig`, `argocd`, `cartography`.
 
 ```bash
 ./run.sh dev site --tags k3s --limit dev-app

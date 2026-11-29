@@ -1,0 +1,16 @@
+---
+# Users to manage on every server of the environment. Set the real list in
+# inventories/<env>/group_vars/all/main.yml. Empty = the role does nothing.
+#
+# Each entry:
+#   name:           (required) login name
+#   ssh_keys:       (required unless state: absent) list of public keys. Passwords are disabled by the base role.
+#   groups:         extra groups, e.g. [docker]. Added to the user, existing groups are kept.
+#   shell:          default /bin/bash
+#   sudo_nopasswd:  true = full sudo without password (root-equivalent)
+#   sudo_commands:  list of absolute commands runnable with sudo and no password (ignored if sudo_nopasswd is true)
+#   state:          present (default) or absent (deletes the user, its home and its sudo rule)
+admin_users: []
+
+# Never removed or locked out by this role.
+users_protected: ["{{ ansible_user | default('ubuntu') }}", root]
